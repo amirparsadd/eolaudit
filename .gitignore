@@ -1,0 +1,4 @@
+/eolaudit
+/eolaudit-*
+*.test
+coverage.out

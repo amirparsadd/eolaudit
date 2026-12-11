@@ -1,0 +1,22 @@
+name: 'eolaudit'
+description: >
+  Audit a repository for deprecated and end-of-life dependencies
+  (Docker images, npm, Go, Cargo, Python/uv, CI runner images) and open or
+  update an issue with the findings.
+branding:
+  icon: 'alert-triangle'
+  color: 'orange'
+inputs:
+  token:
+    description: 'GitHub token used to create and update the report issue.'
+    required: false
+    default: ${{ github.token }}
+  config:
+    description: 'Path to the .eolaudit.yml configuration file.'
+    required: false
+runs:
+  using: 'docker'
+  image: 'Dockerfile'
+  env:
+    EOLAUDIT_TOKEN: ${{ inputs.token }}
+    EOLAUDIT_CONFIG: ${{ inputs.config }}
