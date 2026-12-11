@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -24,10 +25,41 @@ type Issue struct {
 type Config struct {
 	WarnDays     *int     `yaml:"warn-days"`
 	FailOn       string   `yaml:"fail-on"` // error | warn | info
+	Audits       []string `yaml:"audits"`  // subset of ValidAudits; empty = all
 	Ignore       []Ignore `yaml:"ignore"`
 	Issue        Issue    `yaml:"issue"`
 	EndoflifeAPI string   `yaml:"endoflife-api"`
 	NoIssue      *bool    `yaml:"no-issue"`
+}
+
+// ValidAudits lists the audit groups a config can enable selectively.
+var ValidAudits = []string{"docker", "npm", "go", "cargo", "python", "runners"}
+
+// NormalizeAudits validates and lowercases the audit list. An empty list
+// means "all audits".
+func NormalizeAudits(audits []string) ([]string, error) {
+	if len(audits) == 0 {
+		return nil, nil
+	}
+	valid := make(map[string]bool, len(ValidAudits))
+	for _, a := range ValidAudits {
+		valid[a] = true
+	}
+	out := make([]string, 0, len(audits))
+	for _, a := range audits {
+		a = strings.ToLower(strings.TrimSpace(a))
+		if a == "" {
+			continue
+		}
+		if !valid[a] {
+			return nil, fmt.Errorf("unknown audit %q (choose from %s)", a, strings.Join(ValidAudits, ", "))
+		}
+		out = append(out, a)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
 }
 
 // Ignore mirrors verdict.Ignore for YAML decoding.

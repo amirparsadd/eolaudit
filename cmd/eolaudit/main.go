@@ -82,13 +82,19 @@ func main() {
 		fmt.Fprintf(os.Stderr, "eolaudit: using config %s\n", cfgFile)
 	}
 
+	audits, err := config.NormalizeAudits(cfg.Audits)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "eolaudit:", err)
+		os.Exit(2)
+	}
+
 	deps := scan.Scan(*dir)
 	fmt.Fprintf(os.Stderr, "eolaudit: found %d dependency declaration(s)\n", len(deps))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 
-	runner := &checks.Runner{EOL: eol.NewClient(api), WarnDays: warn}
+	runner := &checks.Runner{EOL: eol.NewClient(api), WarnDays: warn, Audits: audits}
 	findings := runner.Run(ctx, deps)
 
 	ignores := make([]verdict.Ignore, 0, len(cfg.Ignore))

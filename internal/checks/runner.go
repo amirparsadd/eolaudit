@@ -16,6 +16,8 @@ import (
 type Runner struct {
 	EOL      *eol.Client
 	WarnDays int
+	// Audits limits the checks to a subset (nil or empty = all audits).
+	Audits []string
 	// optional overrides; empty values use the public endpoints
 	NpmRegistry string
 	GoProxy     string
@@ -25,12 +27,56 @@ type Runner struct {
 	uncheckable int64 // dependencies whose datasources could not be reached
 }
 
+// kindAudit maps a dependency kind to the audit group that owns it.
+var kindAudit = map[dep.Kind]string{
+	dep.Image:     "docker",
+	dep.NPM:       "npm",
+	dep.Node:      "npm",
+	dep.Go:        "go",
+	dep.GoModule:  "go",
+	dep.Crate:     "cargo",
+	dep.Rust:      "cargo",
+	dep.PyPackage: "python",
+	dep.Python:    "python",
+	dep.Runner:    "runners",
+}
+
+// enabled reports whether the audit group owns the dependency kind.
+func (r *Runner) enabled(kind dep.Kind) bool {
+	if len(r.Audits) == 0 {
+		return true
+	}
+	audit := kindAudit[kind]
+	for _, a := range r.Audits {
+		if a == audit {
+			return true
+		}
+	}
+	return false
+}
+
+// FilterDeps drops dependencies whose audit group is disabled. It is
+// exported for tests.
+func (r *Runner) FilterDeps(deps []dep.Dep) []dep.Dep {
+	out := deps[:0:0]
+	for _, d := range deps {
+		if r.enabled(d.Kind) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 // Unchecked reports how many dependencies could not be verified because an
 // upstream datasource was unavailable.
 func (r *Runner) Unchecked() int64 { return r.uncheckable }
 
 // Run checks all dependencies and returns findings sorted by severity.
 func (r *Runner) Run(ctx context.Context, deps []dep.Dep) []verdict.Finding {
+	deps = r.FilterDeps(deps)
+	if len(deps) == 0 {
+		return nil
+	}
 	image := &ImageChecker{EOL: r.EOL, WarnDays: r.WarnDays}
 	runtime := &RuntimeChecker{EOL: r.EOL, WarnDays: r.WarnDays}
 	runner := &RunnerChecker{EOL: r.EOL, WarnDays: r.WarnDays}

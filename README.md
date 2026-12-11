@@ -70,6 +70,13 @@ Create a `.eolaudit.yml` file to change any defaults:
 ```yaml
 warn-days: 90            # warn this many days before something hits EoL
 fail-on: error           # also mark the job as failed on: error | warn | info
+audits:                  # optional: limit the checks to a subset
+  - docker
+  - npm
+  - go
+  - cargo
+  - python
+  - runners
 ignore:                  # silence specific findings
   - name: lodash
   - path: examples/*
@@ -80,6 +87,10 @@ issue:
   close-on-clean: true
 endoflife-api: ""        # mirror of the endoflife.date API for air-gapped CI
 ```
+
+Leave `audits` out entirely to run every check (the default). Not every
+project needs everything: a pure Go service can set `audits: [go]`, a Python
+library `audits: [python, runners]`.
 
 ## CLI
 
