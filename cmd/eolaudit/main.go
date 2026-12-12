@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -28,6 +29,7 @@ func main() {
 		cfgPath     = flag.String("config", "", "path to .eolaudit.yml (default: look in the scan directory)")
 		warnDays    = flag.Int("warn-days", -1, "days before end-of-life to warn (default 90)")
 		failOn      = flag.String("fail-on", "", "exit non-zero when findings reach this severity: error, warn or info (default error)")
+		format      = flag.String("format", "text", "output format: text or json")
 		noIssue     = flag.Bool("no-issue", false, "never create or update the report issue")
 		issueTitle  = flag.String("issue-title", "", "report issue title")
 		issueLabel  = flag.String("issue-label", "", "report issue label")
@@ -104,12 +106,17 @@ func main() {
 	findings = verdict.Apply(findings, ignores)
 
 	md := report.Markdown(findings, time.Now())
-	fmt.Println(md)
-
-	if sum := os.Getenv("GITHUB_STEP_SUMMARY"); sum != "" {
-		if f, err := os.OpenFile(sum, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-			_, _ = f.WriteString(md)
-			_ = f.Close()
+	if *format == "json" {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(findings)
+	} else {
+		fmt.Println(md)
+		if sum := os.Getenv("GITHUB_STEP_SUMMARY"); sum != "" {
+			if f, err := os.OpenFile(sum, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+				_, _ = f.WriteString(md)
+				_ = f.Close()
+			}
 		}
 	}
 
